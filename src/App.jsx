@@ -5,6 +5,7 @@ import WeatherCard from './components/WeatherCard'
 import PrayerTimes from './components/PrayerTimes'
 import { searchCity, getWeather, getPrayerTimes } from './services/api'
 import { formatDateForAladhan } from './utils/formatDate'
+import { loadLastCity, saveLastCity } from './utils/storage'
 
 function getInitialTheme() {
   const saved = localStorage.getItem('theme')
@@ -18,9 +19,19 @@ function getInitialTheme() {
 function App() {
   const [theme, setTheme] = useState(getInitialTheme)
   const [results, setResults] = useState([])
-  const [selectedCity, setSelectedCity] = useState(null)
   const [weather, setWeather] = useState(null)
   const [prayer, setPrayer] = useState(null)
+
+  const [selectedCity, setSelectedCity] = useState(loadLastCity)
+
+  const [searching, setSearching] = useState(false)
+  const [searchMessage, setSearchMessage] = useState('')
+
+  const [weatherLoading, setWeatherLoading] = useState(false)
+  const [weatherError, setWeatherError] = useState('')
+
+  const [prayerLoading, setPrayerLoading] = useState(false)
+  const [prayerError, setPrayerError] = useState('')
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme)
@@ -31,12 +42,21 @@ function App() {
     setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))
   }
 
-    async function handleSearch(name) {
+  async function handleSearch(name) {
+    setSearching(true)
+    setSearchMessage('')
+    setResults([])
+
     try {
       const cities = await searchCity(name)
       setResults(cities)
-    } catch (error) {
-      console.error(error)
+      if (cities.length === 0) {
+        setSearchMessage(`Kota "${name}" tidak ditemukan.`)
+      }
+    } catch {
+      setSearchMessage('Gagal mencari kota. Periksa koneksi internet lalu coba lagi.')
+    } finally {
+      setSearching(false)
     }
   }
 
@@ -50,38 +70,62 @@ function App() {
   useEffect(() => {
     if (!selectedCity) return
 
+    let ignore = false
+
     async function loadWeather() {
+      setWeatherLoading(true)
+      setWeatherError('')
       try {
         const data = await getWeather(
           selectedCity.latitude,
           selectedCity.longitude
         )
-        setWeather(data)
-      } catch (error) {
-        console.error(error)
+        if (!ignore) setWeather(data)
+      } catch {
+        if (!ignore) setWeatherError('Gagal memuat data cuaca.')
+      } finally {
+        if (!ignore) setWeatherLoading(false)
       }
     }
 
     loadWeather()
+
+    return () => {
+      ignore = true
+    }
   }, [selectedCity])
 
   useEffect(() => {
     if (!selectedCity) return
 
+    let ignore = false
+
     async function loadPrayerTimes() {
+      setPrayerLoading(true)
+      setPrayerError('')
       try {
         const data = await getPrayerTimes(
           selectedCity.latitude,
           selectedCity.longitude,
           formatDateForAladhan()
         )
-        setPrayer(data)
-      } catch (error) {
-        console.error(error)
+        if (!ignore) setPrayer(data)
+      } catch {
+        if (!ignore) setPrayerError('Gagal memuat jadwal sholat.')
+      } finally {
+        if (!ignore) setPrayerLoading(false)
       }
     }
 
     loadPrayerTimes()
+
+    return () => {
+      ignore = true
+    }
+  }, [selectedCity])
+
+  useEffect(() => {
+    if (selectedCity) saveLastCity(selectedCity)
   }, [selectedCity])
 
   return (
@@ -93,7 +137,9 @@ function App() {
         </button>
       </header>
 
-      <SearchBar onSearch={handleSearch} />
+      <SearchBar onSearch={handleSearch} disabled={searching} />
+
+      {searchMessage && <p className="status">{searchMessage}</p>}
 
       <ul className="results">
         {results.map((city) => (
@@ -105,12 +151,21 @@ function App() {
         ))}
       </ul>
 
-      <div className="cards">
-        {selectedCity && weather && (
-          <WeatherCard city={selectedCity} weather={weather} />
-        )}
-        {selectedCity && prayer && <PrayerTimes prayer={prayer} />}
-      </div>
+      {selectedCity && (
+        <div className="cards">
+          <section>
+            {weatherLoading && <p className="status">Memuat cuaca...</p>}
+            {weatherError && <p className="status error">{weatherError}</p>}
+            {weather && <WeatherCard city={selectedCity} weather={weather} />}
+          </section>
+
+          <section>
+            {prayerLoading && <p className="status">Memuat jadwal sholat...</p>}
+            {prayerError && <p className="status error">{prayerError}</p>}
+            {prayer && <PrayerTimes prayer={prayer} />}
+          </section>
+        </div>
+      )}
     </div>
   )
 }
