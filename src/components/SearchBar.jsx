@@ -1,6 +1,6 @@
 import { useState } from 'react'
 
-function SearchBar({ onSearch }) {
+function SearchBar({ onSearch, disabled }) {
   const [query, setQuery] = useState('')
 
   function handleSubmit(event) {
@@ -17,7 +17,9 @@ function SearchBar({ onSearch }) {
         onChange={(e) => setQuery(e.target.value)}
         placeholder="Cari kota..."
       />
-      <button type="submit">Cari</button>
+      <button type="submit" disabled={disabled}>
+        {disabled ? 'Mencari...' : 'Cari'}
+      </button>
     </form>
   )
 }
