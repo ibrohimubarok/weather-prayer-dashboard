@@ -29,7 +29,7 @@ Prasyarat: Node.js versi 18 atau lebih baru.
 
 ```bash
 # clone repositori
-git clone https://github.com/<username>/weather-prayer-dashboard.git
+git clone https://github.com/ibrohimubarok/weather-prayer-dashboard.git
 cd weather-prayer-dashboard
 
 # pasang dependensi
